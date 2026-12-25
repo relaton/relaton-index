@@ -4,7 +4,7 @@ RSpec.describe Relaton::Index do
   let(:file) { File.join(Dir.home, ".relaton", "iso", "index.yaml") }
 
   before do
-    described_class.instance_variable_set(:@pool, nil)
+    described_class.reset_pool!
   end
 
   it "has a version number" do
@@ -23,10 +23,14 @@ RSpec.describe Relaton::Index do
   end
 
   it "close" do
-    pool = double("pool")
-    expect(pool).to receive(:remove).with(:IHO)
-    described_class.instance_variable_set(:@pool, pool)
+    type = described_class.find_or_create("IHO", file: "iho.yaml", id_keys: %i[id])
+
     described_class.close :IHO
+
+    # The pool holds the type no longer: the next lookup builds a new one
+    # instead of answering the one it closed.
+    expect(described_class.find_or_create("IHO", file: "iho.yaml", id_keys: %i[id]))
+      .not_to be(type)
   end
 
   context "config" do

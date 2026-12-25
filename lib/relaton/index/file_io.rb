@@ -9,8 +9,18 @@ module Relaton
       attr_reader :url, :pubid_class
       attr_accessor :sorted
 
-      @@file_locks = {}
-      @@file_locks_mutex = Mutex.new
+      class << self
+        # This Ractor's file locks: one table, guarded by its own mutex, and
+        # one lock per file. They were class variables, which a non-main
+        # Ractor cannot read (`Ractor::IsolationError`), and a Mutex is not
+        # shareable in any case — so every Ractor locks its own files
+        # (Relaton::Index::Context).
+        #
+        # @return [Hash] `{ mutex: Mutex, locks: { String => Mutex } }`
+        def file_locks
+          Context.fetch(:file_locks) { { mutex: Mutex.new, locks: {} } }
+        end
+      end
 
       #
       # Initialize FileIO
@@ -228,11 +238,10 @@ module Relaton
       private
 
       def with_file_lock(&)
-        @@file_locks_mutex.synchronize do
-          @@file_locks[file] ||= Mutex.new
-        end
+        table = self.class.file_locks
+        table[:mutex].synchronize { table[:locks][file] ||= Mutex.new }
 
-        @@file_locks[file].synchronize(&)
+        table[:locks][file].synchronize(&)
       end
     end
   end

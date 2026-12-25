@@ -1,5 +1,5 @@
 describe Relaton::Index::Type do
-  before { Relaton::Index.instance_variable_set(:@config, nil) }
+  before { Relaton::Index.reset_configuration! }
 
   context "instace methods" do
     subject { described_class.new(:ISO, :url, "index.yaml") }

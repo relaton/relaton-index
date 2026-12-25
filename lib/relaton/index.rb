@@ -6,6 +6,7 @@ require "relaton/logger"
 require "pubid-core"
 
 require_relative "index/version"
+require_relative "index/context"
 require_relative "index/file_storage"
 require_relative "index/config"
 require_relative "index/util"
@@ -30,12 +31,14 @@ module Relaton
       end
 
       #
-      # Create new index pool object or return existing
+      # Create new index pool object or return existing. Every Ractor gets its
+      # own pool (Relaton::Index::Context): a class instance variable holding a
+      # mutable pool raises Ractor::IsolationError in a worker.
       #
       # @return [Relaton::Index::Pool] index pool
       #
       def pool
-        @pool ||= Pool.new
+        Context.fetch(:pool) { Pool.new }
       end
 
       #
@@ -44,7 +47,7 @@ module Relaton
       # @return [Relaton::Index::Config] config object
       #
       def config
-        @config ||= Config.new
+        Context.fetch(:config) { Config.new }
       end
 
       #
@@ -54,6 +57,22 @@ module Relaton
       #
       def configure
         yield config
+      end
+
+      # Drop the configuration; the next access builds a new one. The seam a
+      # spec resets through — a class instance variable is no longer there to
+      # set.
+      #
+      # @return [void]
+      def reset_configuration!
+        Context.reset(:config)
+      end
+
+      # Drop the pool; the next access builds a new one (the spec seam).
+      #
+      # @return [void]
+      def reset_pool!
+        Context.reset(:pool)
       end
     end
   end
